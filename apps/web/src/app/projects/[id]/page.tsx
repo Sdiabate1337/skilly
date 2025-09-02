@@ -28,6 +28,8 @@ import {
 import { toast } from 'sonner';
 import { ProjectGeneration } from '@/packages/shared-types/src';
 import { LandingNavigation } from '@/components/landing-navigation';
+import { PhaseTracker } from '@/components/phase-tracker';
+import { ProgressService } from '@/services/progressService';
 
 interface ProjectPhase {
   title: string;
@@ -40,10 +42,11 @@ interface ProjectPhase {
 export default function ProjectDetailPage() {
   const params = useParams();
   const router = useRouter();
-  const [project, setProject] = useState<any | null>(null);
+  const [project, setProject] = useState<ProjectGeneration | null>(null);
   const [loading, setLoading] = useState(true);
   const [isVisible, setIsVisible] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [currentProgress, setCurrentProgress] = useState<number>(0);
 
   const DIFFICULTY_CONFIG = {
     easy: { color: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-300', label: 'Débutant' },
@@ -259,11 +262,24 @@ export default function ProjectDetailPage() {
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 lg:gap-8">
             <div className="lg:col-span-2">
               <Tabs defaultValue="overview" className="space-y-4 lg:space-y-6">
-                <TabsList className="grid w-full grid-cols-3 bg-white/60 dark:bg-gray-800/60 backdrop-blur-sm h-10 sm:h-11">
+                <TabsList className="grid w-full grid-cols-4 bg-white/60 dark:bg-gray-800/60 backdrop-blur-sm h-10 sm:h-11">
                   <TabsTrigger value="overview" className="data-[state=active]:bg-blue-100 dark:data-[state=active]:bg-blue-900/30 text-xs sm:text-sm">Vue d'ensemble</TabsTrigger>
+                  <TabsTrigger value="progress" className="data-[state=active]:bg-emerald-100 dark:data-[state=active]:bg-emerald-900/30 text-xs sm:text-sm">Progression</TabsTrigger>
                   <TabsTrigger value="phases" className="data-[state=active]:bg-blue-100 dark:data-[state=active]:bg-blue-900/30 text-xs sm:text-sm">Phases</TabsTrigger>
                   <TabsTrigger value="skills" className="data-[state=active]:bg-blue-100 dark:data-[state=active]:bg-blue-900/30 text-xs sm:text-sm">Compétences</TabsTrigger>
                 </TabsList>
+
+                <TabsContent value="progress" className="space-y-4 lg:space-y-6">
+                  <PhaseTracker 
+                    projectId={project.id}
+                    projectPhases={project.phases || []}
+                    onProgressUpdate={(progress) => {
+                      setCurrentProgress(progress);
+                      // Update project object for real-time UI updates
+                      setProject(prev => prev ? { ...prev, progress } : null);
+                    }}
+                  />
+                </TabsContent>
 
                 <TabsContent value="overview" className="space-y-4 lg:space-y-6">
                   <Card className="border-0 bg-white/60 dark:bg-gray-800/60 backdrop-blur-sm">
@@ -366,7 +382,7 @@ export default function ProjectDetailPage() {
                     </CardContent>
                   </Card>
                   
-                  {project.resources && project.resources.length > 0 && (
+                  {(project as any).resources && (project as any).resources.length > 0 && (
                     <Card className="border-0 bg-white/60 dark:bg-gray-800/60 backdrop-blur-sm">
                       <CardHeader>
                         <CardTitle className="flex items-center gap-2">
@@ -376,7 +392,7 @@ export default function ProjectDetailPage() {
                       </CardHeader>
                       <CardContent>
                         <div className="space-y-3">
-                          {project.resources.map((resource: { title: string | number | bigint | boolean | ReactElement<any, string | JSXElementConstructor<any>> | Iterable<ReactNode> | ReactPortal | Promise<AwaitedReactNode> | null | undefined; type: string | number | bigint | boolean | ReactElement<any, string | JSXElementConstructor<any>> | Iterable<ReactNode> | ReactPortal | Promise<AwaitedReactNode> | null | undefined; url: string | undefined; }, index: Key | null | undefined) => (
+                          {(project as any).resources.map((resource: { title: string | number | bigint | boolean | ReactElement<any, string | JSXElementConstructor<any>> | Iterable<ReactNode> | ReactPortal | Promise<AwaitedReactNode> | null | undefined; type: string | number | bigint | boolean | ReactElement<any, string | JSXElementConstructor<any>> | Iterable<ReactNode> | ReactPortal | Promise<AwaitedReactNode> | null | undefined; url: string | undefined; }, index: Key | null | undefined) => (
                             <div key={index} className="flex items-start gap-3 p-3 border border-gray-200 dark:border-gray-700 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors">
                               <BookOpen className="h-4 w-4 text-blue-500 mt-1 flex-shrink-0" />
                               <div className="flex-1">
@@ -447,6 +463,10 @@ export default function ProjectDetailPage() {
                   <Button 
                     className="w-full gap-2 h-10 lg:h-12 text-sm lg:text-base bg-gradient-to-r from-emerald-600 to-blue-600 hover:from-emerald-700 hover:to-blue-700 transition-all duration-300"
                     onClick={() => {
+                      // Initialize progress tracking if not exists
+                      if (!ProgressService.getProjectProgress(project.id)) {
+                        ProgressService.initializeProjectProgress(project.id, project.phases || []);
+                      }
                       toast.success(`Projet "${project.title}" démarré !`);
                     }}
                   >

@@ -22,6 +22,7 @@ import { toast } from 'sonner';
 import { ProjectGeneration, ProjectPhase } from '@/packages/shared-types/src';
 import { LandingNavigation } from '@/components/landing-navigation';
 import { ProjectStartModal } from '@/components/project-start-modal';
+import { ProgressService } from '@/services/progressService';
 
 export default function ProjectsPage() {
   const router = useRouter();
@@ -251,6 +252,10 @@ export default function ProjectsPage() {
                         variant="outline" 
                         className="gap-2 w-full sm:w-auto h-10 sm:h-12 px-4 sm:px-6 text-sm sm:text-base hover:bg-emerald-50 hover:border-emerald-300 hover:text-emerald-700 dark:hover:bg-emerald-900/20 transition-all duration-300 hover:scale-105"
                         onClick={() => {
+                          // Initialize progress tracking when starting a project
+                          if (!ProgressService.getProjectProgress(project.id)) {
+                            ProgressService.initializeProjectProgress(project.id, project.phases || []);
+                          }
                           setSelectedProject(project);
                           setShowStartModal(true);
                         }}

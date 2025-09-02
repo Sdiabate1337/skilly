@@ -10,6 +10,7 @@ import { Progress } from '@/components/ui/progress';
 import { useAuth } from '@/components/auth-provider';
 import { LandingNavigation } from '@/components/landing-navigation';
 import { apiService, type GeneratedProject as BaseGeneratedProject } from '@/services/api';
+import { ProgressService } from '@/services/progressService';
 
 // Extended type that includes frontend-specific properties
 interface GeneratedProject extends BaseGeneratedProject {
@@ -158,7 +159,10 @@ export default function DashboardPage() {
               category: projectData?.category || 'Général',
               difficulty: projectData?.difficulty || 'intermediate',
               status: dbProject.status as any,
-              progress: dbProject.progress,
+              progress: (() => {
+                const projectProgress = ProgressService.getProjectProgress(dbProject.id);
+                return projectProgress ? projectProgress.overallProgress : dbProject.progress;
+              })(),
               estimatedTime: projectData?.estimatedTime || 'Non défini',
               createdAt: dbProject.created_at,
               updatedAt: dbProject.updated_at
@@ -168,10 +172,16 @@ export default function DashboardPage() {
         
         setProjects(combinedProjects);
         
-        // 4. Calculate enhanced stats
+        // 4. Calculate enhanced stats using ProgressService
+        const progressStats = ProgressService.getProgressStats();
         const completed = combinedProjects.filter(p => p.status === 'completed').length;
         const inProgress = combinedProjects.filter(p => p.status === 'in_progress').length;
-        const totalProgress = combinedProjects.reduce((sum, p) => sum + p.progress, 0);
+        
+        // Merge with actual project progress data
+        const totalProgress = combinedProjects.reduce((sum, p) => {
+          const projectProgress = ProgressService.getProjectProgress(p.id);
+          return sum + (projectProgress ? projectProgress.overallProgress : p.progress);
+        }, 0);
         const averageProgress = combinedProjects.length > 0 ? Math.round(totalProgress / combinedProjects.length) : 0;
         
         // Calculate estimated total hours based on projects
@@ -222,12 +232,16 @@ export default function DashboardPage() {
     loadUserProjects();
   }, [user]);
   
-  // Helper function to calculate initial progress based on project phases
+  // Helper function to calculate intelligent progress based on project phases
   const calculateInitialProgress = (project: GeneratedProject): number => {
-    if (!project.phases || project.phases.length === 0) return 0;
+    // Check if we have existing progress data
+    const existingProgress = ProgressService.getProjectProgress(project.id);
+    if (existingProgress) {
+      return existingProgress.overallProgress;
+    }
     
-    // Assume user has started, so give them some initial progress
-    return Math.min(15, Math.round(100 / project.phases.length));
+    // For new projects, use smart initial calculation
+    return ProgressService.calculateSmartInitialProgress(project.phases || []);
   };
   
   // Helper function to calculate this week's progress
